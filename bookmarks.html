@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Bookmark Viewer</title>
+  <style>
+    /* same styles as before (shortened here) */
+    body { font-family: "Verdana", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 1.5rem; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 1rem; }
+    label { font-weight: 600; }
+    select { padding: 0.25rem 0.5rem; font-size: 0.95rem; }
+    #status { font-size: 0.9rem; color: #555; }
+    ul { list-style: none; padding-left: 0; }
+    li { margin-bottom: 0.5rem; padding: 0.4rem 0.5rem; border-radius: 4px; }
+    li:nth-child(odd) { background-color: #f5f5f5; }
+    .tags { font-size: 0.8rem; color: #666; }
+    .tags span { background-color: #e0e7ff; color: #1d2a5b; padding: 0.05rem 0.35rem; border-radius: 999px; margin-right: 0.25rem; }
+  </style>
+
+  <!-- ===== Bookmarks data (edit here) ===== -->
+  <script id="bookmarks-data" type="application/json">
+    [
+      { "title": "Dagospia", "url": "https://www.dagospia.com/",   "tags": ["news", "gossip", "info", "1st"] },
+      { "title": "ANSA",     "url": "https://www.ansa.it",         "tags": ["news", "info", "1st"]  },
+      { "title": "Politico.eu",  "url": "https://www.politico.eu/", "tags": ["news", "info", "1st"]  },
+      { "title": "BBC",  "url": "https://www.bbc.com/",               "tags": ["news", "info", "1st"]  },
+      { "title": "Fanpage",  "url": "https://www.fanpage.it/",     "tags": ["news", "info", "1st"]  },
+      { "title": "Il Fatto Quotidiano",  "url": "https://www.ilfattoquotidiano.it/",     "tags": ["news", "info"]  },
+      { "title": "UFO USA Dept. War",  "url": "https://www.war.gov/ufo/",     "tags": ["info", "ufo"]  },
+
+      { "title": "Centro Sismologico",  "url": "https://www.emsc-csem.org/",     "tags": ["info","terremoti"]  },
+      { "title": "Meteo Svizzera",  "url": "https://www.meteosvizzera.admin.ch/#tab=forecast-map",     "tags": ["info","meteo"]  },
+
+      { "title": "Leonardo",  "url": "https://leonardo.blogspot.com/", "tags": ["blogs", "politica", "cinema", "musica", "1st"]  },
+      { "title": "Rivista Studio",  "url": "https://www.rivistastudio.com/", "tags": ["blogs", "politica"]  },
+      { "title": "The Vision",  "url": "https://thevision.com/",     "tags": ["blogs", "info"]  },
+      { "title": "Alessandro Robecchi",  "url": "https://www.alessandrorobecchi.it/",     "tags": ["blogs"]  },
+      { "title": "Bufale Un Tanto Al Chilo",  "url": "https://www.butac.it/",     "tags": ["blogs"]  },
+      { "title": "Far Di Conto",  "url": "https://fardiconto.wordpress.com/",     "tags": ["blogs"]  },
+
+      { "title": "Digitec CH",  "url": "https://www.digitec.ch/", "tags": ["eshop", "elettronica","1st"]  },
+      { "title": "Galaxus CH",  "url": "https://www.galaxus.ch/it", "tags": ["eshop","1st"]  },
+
+      { "title": "ArgioLogic",  "url": "https://www.argio-logic.net/", "tags": ["sudoku","giochi"]  },
+      { "title": "Sudoku Online",  "url": "https://sudoku.org.uk/daily.asp", "tags": ["sudoku","giochi"]  },
+      { "title": "Killer Sudoku",  "url": "https://www.killersudokuonline.com/", "tags": ["sudoku","giochi"]  },
+
+      { "title": "Lercio",  "url": "https://www.lercio.it/", "tags": ["humor"]  },
+      { "title": "Der Postillon",  "url": "https://www.der-postillon.com/", "tags": ["humor"]  },
+	  
+      { "title": "Frittelle di riso",  "url": "https://www.fattoincasadabenedetta.it/ricetta/frittelle-di-riso/", "tags": ["ricette"]  },
+	  
+      { "title": "Ufficio centrale compensazione",  "url": "https://www.zas.admin.ch/it", "tags": ["pensione"]  },
+	  
+	  
+      {
+        "title": "Last",
+        "url": "https://www.w3schools.com/html/",
+        "tags": ["zdummy"]
+      }
+    ]
+  </script>
+  <!-- ===== End of bookmarks data ===== -->
+</head>
+<body>
+<h1>Bookmark Viewer</h1>
+
+<div class="controls">
+  <div>
+    <label for="tagSelect">Tag:</label>
+    <select id="tagSelect" disabled>
+      <option value="__all__">All tags</option>
+    </select>
+  </div>
+
+  <div id="status">Loaded embedded bookmarks data.</div>
+</div>
+
+<ul id="bookmarkList"></ul>
+
+<script>
+  let bookmarks = [];
+  let allTags = [];
+
+  const tagSelect = document.getElementById("tagSelect");
+  const statusEl = document.getElementById("status");
+  const listEl = document.getElementById("bookmarkList");
+
+  window.addEventListener("DOMContentLoaded", () => {
+    loadEmbeddedBookmarks();
+  });
+
+  function loadEmbeddedBookmarks() {
+    try {
+      const scriptEl = document.getElementById("bookmarks-data");
+      const jsonText = scriptEl.textContent.trim();
+      const data = JSON.parse(jsonText);
+      if (!Array.isArray(data)) {
+        throw new Error("JSON root should be an array of bookmarks");
+      }
+      bookmarks = data;
+      extractTags();
+      populateTagSelect();
+      renderFiltered();
+      statusEl.textContent = `Loaded ${bookmarks.length} embedded bookmarks.`;
+    } catch (err) {
+      statusEl.textContent = "Error reading embedded JSON: " + err.message;
+    }
+  }
+
+  tagSelect.addEventListener("change", renderFiltered);
+
+  function extractTags() {
+    const tagSet = new Set();
+    bookmarks.forEach(b => {
+      if (Array.isArray(b.tags)) {
+        b.tags.forEach(t => tagSet.add(String(t)));
+      }
+    });
+    allTags = Array.from(tagSet).sort((a, b) =>
+            a.toLowerCase().localeCompare(b.toLowerCase())
+    );
+  }
+
+  function populateTagSelect() {
+    tagSelect.innerHTML = "";
+    const allOption = document.createElement("option");
+    allOption.value = "__all__";
+    allOption.textContent = "All tags";
+    tagSelect.appendChild(allOption);
+
+    allTags.forEach(tag => {
+      const opt = document.createElement("option");
+      opt.value = tag;
+      opt.textContent = tag;
+      tagSelect.appendChild(opt);
+    });
+
+    if (allTags.includes("1st")) {
+      tagSelect.value = "1st";
+    }
+
+    tagSelect.disabled = allTags.length === 0;
+  }
+
+  function renderFiltered() {
+    const selectedTag = tagSelect.value || "__all__";
+    listEl.innerHTML = "";
+
+    const filtered =
+            selectedTag === "__all__"
+                    ? bookmarks
+                    : bookmarks.filter(
+                            b => Array.isArray(b.tags) && b.tags.includes(selectedTag)
+                    );
+
+    if (filtered.length === 0) {
+      const li = document.createElement("li");
+      li.textContent = "No bookmarks to display.";
+      listEl.appendChild(li);
+      return;
+    }
+
+    filtered.forEach(b => {
+      const li = document.createElement("li");
+
+      const link = document.createElement("a");
+      link.href = b.url || "#";
+      link.textContent = b.title || b.url || "(no title)";
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+
+      li.appendChild(link);
+
+      if (Array.isArray(b.tags) && b.tags.length > 0) {
+        const tagContainer = document.createElement("div");
+        tagContainer.className = "tags";
+        b.tags.forEach(t => {
+          const span = document.createElement("span");
+          span.textContent = t;
+          tagContainer.appendChild(span);
+        });
+        li.appendChild(tagContainer);
+      }
+
+      listEl.appendChild(li);
+    });
+  }
+</script>
+</body>
+</html>

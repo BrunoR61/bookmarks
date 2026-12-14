@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bookmarks</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1d2a5b">
+<style>
+  :root{--bg:#fff;--fg:#1a1a1a;--muted:#666;--line:#e3e3e8;--alt:#f5f5f8;--chip:#e0e7ff;--chipfg:#1d2a5b;--accent:#2f4bd1;--danger:#c0392b}
+  @media (prefers-color-scheme:dark){:root{--bg:#141518;--fg:#e8e8ea;--muted:#9a9aa2;--line:#2c2d33;--alt:#1c1d22;--chip:#27306a;--chipfg:#dfe4ff;--accent:#8ea2ff;--danger:#ff7b6b}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Verdana,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);font-size:15px}
+  header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:.6rem .8rem;z-index:5}
+  .row{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+  h1{font-size:1.15rem;margin:0;flex:1}
+  input,button,select{font:inherit;color:inherit}
+  input[type=search],input[type=text],input[type=password]{background:var(--alt);border:1px solid var(--line);border-radius:6px;padding:.45rem .6rem;width:100%}
+  button{background:var(--alt);border:1px solid var(--line);border-radius:6px;padding:.35rem .7rem;cursor:pointer;min-height:2.2rem}
+  button:disabled{opacity:.5;cursor:default}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.on{outline:2px solid var(--accent)}
+  button.danger{color:var(--danger)}
+  button.small{min-height:auto;padding:.1rem .45rem;font-size:.8rem}
+  #search{flex:1 1 12rem}
+  #tags{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem;max-height:32vh;overflow:auto}
+  .chip{background:var(--chip);color:var(--chipfg);border:0;border-radius:999px;padding:.15rem .6rem;font-size:.85rem;cursor:pointer;min-height:auto;user-select:none;line-height:1.5}
+  .chip.sel{background:var(--accent);color:#fff}
+  .chip small{opacity:.7;margin-left:.25rem}
+  main{padding:.4rem .8rem 3rem}
+  #status{font-size:.78rem;color:var(--muted);margin:.25rem 0 .4rem}
+  ul{list-style:none;margin:0;padding:0}
+  li.bm{display:flex;gap:.55rem;align-items:center;padding:.45rem .5rem;border-radius:6px}
+  li.bm:nth-child(odd){background:var(--alt)}
+  li.bm img{width:16px;height:16px;flex:none}
+  .bm .main{flex:1;min-width:0}
+  .bm a{color:var(--accent);text-decoration:none;font-weight:600;word-break:break-word}
+  .bm a:hover{text-decoration:underline}
+  .bm .host{font-size:.72rem;color:var(--muted);margin-left:.35rem;white-space:nowrap}
+  .bm .t{margin-top:.15rem;display:flex;flex-wrap:wrap;gap:.25rem}
+  .bm .t .chip{font-size:.7rem;padding:0 .45rem}
+  .bm .acts{display:none;gap:.3rem;flex:none}
+  body.editing .bm .acts{display:flex}
+  h2{font-size:.95rem;margin:1rem 0 .3rem;border-bottom:1px solid var(--line);padding-bottom:.2rem;cursor:pointer}
+  h2 small{color:var(--muted);font-weight:normal}
+  .empty{color:var(--muted);padding:1rem 0}
+  dialog{border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);width:min(36rem,95vw);padding:1rem;max-height:92vh}
+  dialog::backdrop{background:#0007}
+  dialog h3{margin:0 0 .3rem}
+  dialog h4{margin:1.1rem 0 .3rem;font-size:.9rem;border-bottom:1px solid var(--line);padding-bottom:.2rem}
+  dialog label{display:block;font-weight:600;font-size:.85rem;margin:.6rem 0 .2rem}
+  dialog label.cb{font-weight:normal;display:flex;gap:.4rem;align-items:center}
+  .tagbox{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;background:var(--alt);border:1px solid var(--line);border-radius:6px;padding:.3rem}
+  .tagbox input[type=text]{border:0;background:transparent;flex:1;min-width:7rem;padding:.2rem;width:auto}
+  .sugg{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.4rem}
+  .sugg .chip{opacity:.8}
+  .hint{font-size:.76rem;color:var(--muted);margin:.25rem 0}
+  .actions{display:flex;gap:.5rem;justify-content:flex-end;margin-top:1rem;flex-wrap:wrap}
+  .actions .spacer{flex:1}
+  code{word-break:break-all;font-size:.75rem;background:var(--alt);padding:.1rem .3rem;border-radius:4px}
+  table{width:100%;border-collapse:collapse;font-size:.85rem}
+  td{padding:.2rem .3rem;border-bottom:1px solid var(--line)}
+  td.n{color:var(--muted);text-align:right;width:3rem}
+  td.b{text-align:right;white-space:nowrap;width:1%}
+  #tagTableWrap{max-height:40vh;overflow:auto}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>Bookmarks</h1>
+    <button id="btnAdd" class="primary" title="Add bookmark">+ Add</button>
+    <button id="btnEdit" title="Edit mode (show edit / delete buttons)">✎</button>
+    <button id="btnView" title="Switch between list and grouped-by-tag view">☰</button>
+    <button id="btnSync" title="Reload bookmarks">⟳</button>
+    <button id="btnSettings" title="Settings">⚙</button>
+  </div>
+  <div class="row" style="margin-top:.5rem">
+    <input id="search" type="search" placeholder="Search title, address, tag…  ( / )" autocomplete="off">
+  </div>
+  <div id="tags"></div>
+</header>
+<main>
+  <div id="status"></div>
+  <div id="list"></div>
+</main>
+
+<!-- Add / edit dialog -->
+<dialog id="dlgEdit">
+  <form id="formEdit" novalidate>
+    <h3 id="editHeading">Add bookmark</h3>
+    <label for="fUrl">Address</label>
+    <input id="fUrl" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://…">
+    <label for="fTitle">Title</label>
+    <input id="fTitle" type="text" autocomplete="off">
+    <label for="fTag">Tags</label>
+    <div class="tagbox" id="tagbox"><input id="fTag" type="text" placeholder="type a tag, Enter or comma" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <div class="sugg" id="sugg"></div>
+    <div class="actions">
+      <button type="button" id="btnDelete" class="danger">Delete</button>
+      <span class="spacer"></span>
+      <button type="button" id="btnCancel">Cancel</button>
+      <button type="submit" class="primary" id="btnSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Settings dialog -->
+<dialog id="dlgSettings">
+  <h3>Settings</h3>
+
+  <h4>Storage</h4>
+  <label for="sBackend">Where the bookmarks are kept</label>
+  <select id="sBackend" style="width:100%;padding:.4rem;border-radius:6px;background:var(--alt);border:1px solid var(--line)">
+    <option value="codeberg">Codeberg – file in a private repository</option>
+    <option value="gist">GitHub – private (secret) Gist</option>
+  </select>
+  <label for="sToken" id="sTokenLabel">Access token</label>
+  <input id="sToken" type="password" autocomplete="off" spellcheck="false">
+  <p class="hint" id="sTokenHint"></p>
+  <label for="sTarget" id="sTargetLabel">Target</label>
+  <input id="sTarget" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p class="hint">Token and target are stored only in this browser. The page itself contains no bookmarks.</p>
+  <div class="actions" style="justify-content:flex-start">
+    <button id="btnConnect" class="primary">Save &amp; load</button>
+    <button id="btnCreate">Create data file</button>
+    <button id="btnSetupLink" title="Copy a link that configures another device in one tap">Copy setup link</button>
+  </div>
+
+  <h4>Display</h4>
+  <label class="cb"><input type="checkbox" id="sNewTab"> Open bookmarks in a new tab</label>
+  <label class="cb"><input type="checkbox" id="sIcons"> Show site icons (fetched from DuckDuckGo)</label>
+
+  <h4>Tags</h4>
+  <div id="tagTableWrap"><table id="tagTable"></table></div>
+
+  <h4>Import / export</h4>
+  <p class="hint">Import accepts a JSON export or your old <code>bookmarks.html</code>. Addresses you already have are skipped.</p>
+  <div class="actions" style="justify-content:flex-start">
+    <button id="btnImport">Import…</button>
+    <button id="btnExport">Export JSON</button>
+    <input type="file" id="fileImport" accept=".json,.html,.htm,application/json,text/html" hidden>
+  </div>
+
+  <h4>Quick add from any page (desktop)</h4>
+  <p class="hint">Drag this link to your browser's bookmarks bar. Clicking it on any page opens this app with the page ready to save:
+    <a id="bookmarklet" href="#">+ Bookmark</a></p>
+  <p class="hint">On Android, if this app is installed to the home screen, it also appears in the system <b>Share</b> menu.</p>
+
+  <div class="actions"><button id="btnCloseSettings" class="primary">Close</button></div>
+</dialog>
+
+<script>
+"use strict";
+/* ---------- config & small helpers ---------- */
+const FILE = "bookmarks.json";
+const K = { backend:"bm.backend", token:"bm.token", target:"bm.target", cache:"bm.cache", sel:"bm.sel", view:"bm.view", newtab:"bm.newtab", icons:"bm.icons" };
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
+};
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const today = () => new Date().toISOString().slice(0, 10);
+const cfg = () => ({ backend: store.get(K.backend, "codeberg"), token: store.get(K.token, ""), target: store.get(K.target, "") });
+
+function el(tag, attrs = {}, ...kids){
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)){
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids) if (c !== null && c !== undefined) e.append(c);
+  return e;
+}
+function host(u){ try{ return new URL(u).hostname.replace(/^www\./, ""); }catch{ return ""; } }
+function safeHref(u){ try{ const p = new URL(u).protocol; return ["http:","https:","ftp:","mailto:"].includes(p) ? u : "#"; }catch{ return "#"; } }
+function normUrl(u){ return String(u).trim().replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").toLowerCase(); }
+function cleanTags(t){
+  if (typeof t === "string") t = t.split(/[,\s]+/);
+  return [...new Set((Array.isArray(t) ? t : []).map(x => String(x).trim().toLowerCase()).filter(Boolean))].sort();
+}
+const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity:"base" });
+function setStatus(m){ $("#status").textContent = m; }
+
+function normalize(data){
+  const arr = Array.isArray(data) ? data : (data && Array.isArray(data.bookmarks) ? data.bookmarks : null);
+  if (!arr) throw new Error("unexpected data format");
+  return arr.filter(b => b && b.url).map(b => ({
+    id: String(b.id || uid()),
+    title: String(b.title || b.url).trim(),
+    url: String(b.url).trim(),
+    tags: cleanTags(b.tags),
+    added: b.added || today()
+  }));
+}
+const serialize = bms => JSON.stringify({ version:1, bookmarks: bms.slice().sort(byTitle) }, null, 2);
+
+/* ---------- storage back-ends ---------- */
+const B64 = {
+  enc(s){ const b = new TextEncoder().encode(s); let bin = ""; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(bin); },
+  dec(s){ return new TextDecoder().decode(Uint8Array.from(atob(String(s).replace(/\s/g, "")), c => c.charCodeAt(0))); }
+};
+async function api(url, opts, scheme){
+  const { token } = cfg();
+  if (!token) throw new Error("no access token set");
+  const headers = { "Accept":"application/json", "Authorization": scheme + " " + token };
+  if (opts && opts.body) headers["Content-Type"] = "application/json";
+  const r = await fetch(url, { cache:"no-store", ...opts, headers });
+  if (!r.ok){
+    let m = r.status + " " + r.statusText;
+    try{ const j = await r.json(); if (j.message) m += " – " + String(j.message).split("\n")[0]; }catch{}
+    const e = new Error(m); e.status = r.status; throw e;
+  }
+  return r.json();
+}
+const BACKENDS = {
+  codeberg: {
+    tokenLabel: "Codeberg access token",
+    tokenHint: "Codeberg → Settings → Applications → Generate new token, with permission “repository: Read and write”.",
+    targetLabel: "Private repository (owner/name)",
+    targetPlaceholder: "RBWeb/bookmarks-data",
+    cleanTarget: t => t.trim().replace(/^https?:\/\/codeberg\.org\//i, "").replace(/\.git$/, "").replace(/\/+$/, ""),
+    url(){
+      const t = cfg().target;
+      if (!/^[^/\s]+\/[^/\s]+$/.test(t)) throw new Error("repository must be written as owner/name");
+      const [o, r] = t.split("/");
+      return `https://codeberg.org/api/v1/repos/${encodeURIComponent(o)}/${encodeURIComponent(r)}/contents/${FILE}`;
+    },
+    async read(){
+      try{ const j = await api(this.url(), {}, "token"); return { text: B64.dec(j.content || ""), version: j.sha }; }
+      catch(e){ if (e.status === 404) e.message = `“${FILE}” not found in ${cfg().target} (check the name, or use “Create data file”)`; throw e; }
+    },
+    async write(text, version){
+      const j = await api(this.url(), { method: version ? "PUT" : "POST",
+        body: JSON.stringify({ content: B64.enc(text), sha: version || undefined, message: "Update bookmarks" }) }, "token");
+      return j.content.sha;
+    },
+    async create(text){ return { version: await this.write(text, null) }; }
+  },
+  gist: {
+    tokenLabel: "GitHub token",
+    tokenHint: "GitHub → Settings → Developer settings → Fine-grained token with “Gists: Read and write” (or a classic token with only the gist scope).",
+    targetLabel: "Gist ID",
+    targetPlaceholder: "leave empty, then “Create data file”",
+    cleanTarget: t => t.trim().replace(/^.*\//, ""),
+    async read(){
+      const g = await api("https://api.github.com/gists/" + encodeURIComponent(cfg().target), {}, "Bearer");
+      const f = g.files && g.files[FILE];
+      if (!f) throw new Error(`the Gist has no file named “${FILE}”`);
+      let text = f.content;
+      if (f.truncated) text = await (await fetch(f.raw_url, { cache:"no-store" })).text();
+      return { text, version: g.updated_at };
+    },
+    async write(text){
+      const g = await api("https://api.github.com/gists/" + encodeURIComponent(cfg().target),
+        { method:"PATCH", body: JSON.stringify({ files: { [FILE]: { content: text } } }) }, "Bearer");
+      return g.updated_at;
+    },
+    async create(text){
+      const g = await api("https://api.github.com/gists", { method:"POST", body: JSON.stringify({
+        description:"Bookmarks (data for my bookmarks page)", public:false, files: { [FILE]: { content: text } } }) }, "Bearer");
+      return { version: g.updated_at, target: g.id };
+    }
+  }
+};
+const backend = () => BACKENDS[cfg().backend] || BACKENDS.codeberg;
+const connected = () => !!(cfg().token && cfg().target);
+
+async function fetchRemote(){
+  if (!cfg().target) throw new Error("storage not configured");
+  const { text, version } = await backend().read();
+  return { bookmarks: normalize(JSON.parse(text || "[]")), version };
+}
+/* Every change is applied to the freshest remote copy, so edits made on
+   another device in the meantime are never overwritten. */
+async function mutate(fn, okMsg){
+  setStatus("Saving…");
+  const fresh = await fetchRemote();
+  const next = fn(fresh.bookmarks);
+  const version = await backend().write(serialize(next), fresh.version);
+  state = { bookmarks: next, version };
+  saveCache(); render();
+  setStatus(okMsg || "Saved.");
+}
+
+/* ---------- state ---------- */
+let state = { bookmarks: [], version: null };
+let selTags = new Set(store.get(K.sel, []));
+let view = store.get(K.view, "list");
+let editing = false;
+const saveCache = () => store.set(K.cache, state);
+
+async function load(){
+  const cached = store.get(K.cache, null);
+  if (cached && Array.isArray(cached.bookmarks)){ state = cached; render(); setStatus(`${state.bookmarks.length} bookmarks (cached) – syncing…`); }
+  if (!connected()){
+    render();
+    setStatus("Not connected yet – open ⚙ Settings to connect your storage.");
+    if (!cached) openSettings();
+    return;
+  }
+  try{
+    state = await fetchRemote(); saveCache(); render();
+    setStatus(`${state.bookmarks.length} bookmarks · synced ${new Date().toLocaleTimeString()}`);
+  }catch(e){
+    setStatus("Sync failed: " + e.message + (cached ? " (showing cached copy)" : ""));
+  }
+}
+
+/* ---------- rendering ---------- */
+function filtered(){
+  const q = $("#search").value.trim().toLowerCase();
+  const sel = [...selTags];
+  return state.bookmarks
+    .filter(b => sel.every(t => b.tags.includes(t)))
+    .filter(b => !q || (b.title + " " + b.url + " " + b.tags.join(" ")).toLowerCase().includes(q))
+    .sort(byTitle);
+}
+function toggleTag(t){
+  if (selTags.has(t)) selTags.delete(t); else selTags.add(t);
+  store.set(K.sel, [...selTags]); render();
+}
+function render(){
+  document.body.classList.toggle("editing", editing);
+  $("#btnEdit").classList.toggle("on", editing);
+  $("#btnView").textContent = view === "list" ? "☰" : "▦";
+  $("#btnView").classList.toggle("on", view === "grouped");
+
+  const all = new Set(); state.bookmarks.forEach(b => b.tags.forEach(t => all.add(t)));
+  for (const t of [...selTags]) if (!all.has(t)) selTags.delete(t);
+
+  const list = filtered();
+  // tag bar: selected tags first, then the tags present in the current result, with counts
+  const counts = new Map();
+  list.forEach(b => b.tags.forEach(t => counts.set(t, (counts.get(t) || 0) + 1)));
+  const tagsEl = $("#tags"); tagsEl.replaceChildren();
+  tagsEl.append(el("button", { class: "chip" + (selTags.size ? "" : " sel"), onclick: () => { selTags.clear(); store.set(K.sel, []); render(); } },
+    "All", el("small", {}, String(state.bookmarks.length))));
+  for (const t of [...selTags].sort())
+    tagsEl.append(el("button", { class:"chip sel", title:"Remove filter", onclick: () => toggleTag(t) }, t + " ✕"));
+  [...counts.keys()].filter(t => !selTags.has(t)).sort().forEach(t =>
+    tagsEl.append(el("button", { class:"chip", onclick: () => toggleTag(t) }, t, el("small", {}, String(counts.get(t))))));
+
+  const out = $("#list"); out.replaceChildren();
+  if (!list.length){ out.append(el("div", { class:"empty" }, state.bookmarks.length ? "No bookmarks match." : "No bookmarks yet.")); return; }
+
+  if (view === "list"){
+    out.append(el("ul", {}, ...list.map(item)));
+  } else {
+    const groups = new Map();
+    list.forEach(b => {
+      const ts = b.tags.filter(t => !selTags.has(t));
+      (ts.length ? ts : ["(no other tag)"]).forEach(t => { if (!groups.has(t)) groups.set(t, []); groups.get(t).push(b); });
+    });
+    [...groups.keys()].sort((a, b) => a.startsWith("(") - b.startsWith("(") || a.localeCompare(b)).forEach(t => {
+      out.append(el("h2", { title:"Filter by this tag", onclick: () => !t.startsWith("(") && toggleTag(t) }, t + " ", el("small", {}, "(" + groups.get(t).length + ")")));
+      out.append(el("ul", {}, ...groups.get(t).map(item)));
+    });
+  }
+}
+function item(b){
+  const newTab = store.get(K.newtab, true);
+  const li = el("li", { class:"bm" });
+  if (store.get(K.icons, true)){
+    const img = el("img", { alt:"", loading:"lazy", referrerpolicy:"no-referrer", src:"https://icons.duckduckgo.com/ip3/" + host(b.url) + ".ico" });
+    img.onerror = () => { img.style.visibility = "hidden"; };
+    li.append(img);
+  }
+  li.append(el("div", { class:"main" },
+    el("a", { href: safeHref(b.url), target: newTab ? "_blank" : null, rel:"noopener noreferrer" }, b.title),
+    el("span", { class:"host" }, host(b.url)),
+    el("div", { class:"t" }, ...b.tags.map(t => el("button", { class:"chip" + (selTags.has(t) ? " sel" : ""), onclick: () => toggleTag(t) }, t)))
+  ));
+  li.append(el("div", { class:"acts" },
+    el("button", { class:"small", title:"Edit", onclick: () => openEdit(b) }, "✎"),
+    el("button", { class:"small danger", title:"Delete", onclick: () => removeBookmark(b) }, "🗑")
+  ));
+  return li;
+}
+
+/* ---------- add / edit ---------- */
+const dlgEdit = $("#dlgEdit");
+let editId = null, editTags = [];
+
+function openEdit(b, prefill){
+  editId = b ? b.id : null;
+  $("#editHeading").textContent = b ? "Edit bookmark" : "Add bookmark";
+  $("#fUrl").value = b ? b.url : (prefill && prefill.url) || "";
+  $("#fTitle").value = b ? b.title : (prefill && prefill.title) || "";
+  $("#fTag").value = "";
+  editTags = b ? b.tags.slice() : [...selTags];
+  $("#btnDelete").hidden = !b;
+  renderTagbox();
+  dlgEdit.showModal();
+  ($("#fUrl").value ? (b ? $("#fTitle") : $("#fTag")) : $("#fUrl")).focus();
+}
+function addEditTag(raw){
+  cleanTags(raw).forEach(t => { if (!editTags.includes(t)) editTags.push(t); });
+  renderTagbox();
+}
+function renderTagbox(){
+  const box = $("#tagbox"), input = $("#fTag");
+  box.querySelectorAll(".chip").forEach(c => c.remove());
+  editTags.forEach(t => box.insertBefore(
+    el("button", { type:"button", class:"chip sel", title:"Remove tag", onclick: () => { editTags = editTags.filter(x => x !== t); renderTagbox(); } }, t + " ✕"), input));
+  // suggestions: existing tags, most used first, matching what is being typed
+  const q = input.value.trim().toLowerCase();
+  const counts = new Map();
+  state.bookmarks.forEach(b => b.tags.forEach(t => counts.set(t, (counts.get(t) || 0) + 1)));
+  const sugg = [...counts.keys()].filter(t => !editTags.includes(t) && (!q || t.includes(q)))
+    .sort((a, b) => (q ? b.startsWith(q) - a.startsWith(q) : 0) || counts.get(b) - counts.get(a) || a.localeCompare(b)).slice(0, 30);
+  $("#sugg").replaceChildren(...sugg.map(t =>
+    el("button", { type:"button", class:"chip", onclick: () => { addEditTag(t); input.value = ""; renderTagbox(); input.focus(); } }, "+ " + t)));
+}
+$("#fTag").addEventListener("input", e => {
+  const v = e.target.value;
+  if (/[,\s]/.test(v)){            // comma/space typed (also works with Android keyboards)
+    const parts = v.split(/[,\s]+/); const last = parts.pop();
+    addEditTag(parts); e.target.value = last;
+  }
+  renderTagbox();
+});
+$("#fTag").addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.value.trim()){ e.preventDefault(); addEditTag(e.target.value); e.target.value = ""; renderTagbox(); }
+  else if (e.key === "Backspace" && !e.target.value && editTags.length){ editTags.pop(); renderTagbox(); }
+});
+$("#btnCancel").onclick = () => dlgEdit.close();
+$("#btnDelete").onclick = () => { const b = state.bookmarks.find(x => x.id === editId); if (b) removeBookmark(b, true); };
+
+$("#formEdit").addEventListener("submit", async e => {
+  e.preventDefault();
+  if ($("#fTag").value.trim()){ addEditTag($("#fTag").value); $("#fTag").value = ""; }
+  let url = $("#fUrl").value.trim();
+  if (!url){ $("#fUrl").focus(); return; }
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = "https://" + url;
+  const title = $("#fTitle").value.trim() || host(url) || url;
+  if (!editId){
+    const dup = state.bookmarks.find(b => normUrl(b.url) === normUrl(url));
+    if (dup && !confirm(`This address is already bookmarked as “${dup.title}”.\nAdd it again anyway?`)) return;
+  }
+  const old = state.bookmarks.find(b => b.id === editId);
+  const rec = { id: editId || uid(), title, url, tags: cleanTags(editTags), added: old ? old.added : today() };
+  $("#btnSave").disabled = true;
+  try{
+    await mutate(bms => { const i = bms.findIndex(b => b.id === rec.id); if (i < 0) bms.push(rec); else bms[i] = rec; return bms; }, `Saved “${title}”.`);
+    dlgEdit.close();
+  }catch(err){ alert("Save failed: " + err.message); setStatus("Save failed: " + err.message); }
+  finally{ $("#btnSave").disabled = false; }
+});
+
+async function removeBookmark(b, fromDialog){
+  if (!confirm(`Delete “${b.title}”?`)) return;
+  try{
+    await mutate(bms => bms.filter(x => x.id !== b.id), `Deleted “${b.title}”.`);
+    if (fromDialog) dlgEdit.close();
+  }catch(err){ alert("Delete failed: " + err.message); }
+}
+
+/* ---------- settings ---------- */
+const dlgSettings = $("#dlgSettings");
+function showBackendFields(name){
+  const b = BACKENDS[name];
+  $("#sTokenLabel").textContent = b.tokenLabel;
+  $("#sTokenHint").textContent = b.tokenHint;
+  $("#sTargetLabel").textContent = b.targetLabel;
+  $("#sTarget").placeholder = b.targetPlaceholder;
+}
+function openSettings(){
+  const c = cfg();
+  $("#sBackend").value = c.backend; showBackendFields(c.backend);
+  $("#sToken").value = c.token; $("#sTarget").value = c.target;
+  $("#sNewTab").checked = store.get(K.newtab, true);
+  $("#sIcons").checked = store.get(K.icons, true);
+  const base = location.origin + location.pathname;
+  $("#bookmarklet").href = "javascript:void(location.href=" + JSON.stringify(base + "?add=").replace(/"/g, "'") +
+    "+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title))";
+  renderTagTable();
+  if (!dlgSettings.open) dlgSettings.showModal();
+}
+$("#sBackend").onchange = e => { showBackendFields(e.target.value); $("#sTarget").value = ""; };
+function readSettingsFields(){
+  const name = $("#sBackend").value;
+  store.set(K.backend, name);
+  store.set(K.token, $("#sToken").value.trim());
+  store.set(K.target, BACKENDS[name].cleanTarget($("#sTarget").value));
+}
+function renderTagTable(){
+  const counts = new Map();
+  state.bookmarks.forEach(b => b.tags.forEach(t => counts.set(t, (counts.get(t) || 0) + 1)));
+  const rows = [...counts.keys()].sort().map(t => el("tr", {},
+    el("td", {}, t), el("td", { class:"n" }, String(counts.get(t))),
+    el("td", { class:"b" },
+      el("button", { class:"small", onclick: () => renameTag(t) }, "Rename"), " ",
+      el("button", { class:"small danger", onclick: () => deleteTag(t) }, "Remove"))));
+  $("#tagTable").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", {}, "No tags yet."))]));
+}
+async function renameTag(t){
+  const n = prompt(`Rename tag “${t}” to (an existing tag name merges them):`, t);
+  const nt = n && cleanTags(n)[0];
+  if (!nt || nt === t) return;
+  try{
+    await mutate(bms => bms.map(b => b.tags.includes(t) ? { ...b, tags: cleanTags(b.tags.map(x => x === t ? nt : x)) } : b), `Tag “${t}” renamed to “${nt}”.`);
+    if (selTags.delete(t)){ selTags.add(nt); store.set(K.sel, [...selTags]); render(); }
+    renderTagTable();
+  }catch(err){ alert("Rename failed: " + err.message); }
+}
+async function deleteTag(t){
+  if (!confirm(`Remove tag “${t}” from all bookmarks? (The bookmarks themselves stay.)`)) return;
+  try{ await mutate(bms => bms.map(b => ({ ...b, tags: b.tags.filter(x => x !== t) })), `Tag “${t}” removed.`); renderTagTable(); }
+  catch(err){ alert("Remove failed: " + err.message); }
+}
+$("#btnConnect").onclick = async () => {
+  readSettingsFields();
+  if (!connected()){ alert("Enter both the token and the " + backend().targetLabel + "."); return; }
+  setStatus("Loading…");
+  try{ state = await fetchRemote(); saveCache(); render(); renderTagTable(); setStatus(`${state.bookmarks.length} bookmarks · connected`); dlgSettings.close(); }
+  catch(err){ alert("Could not load the bookmarks: " + err.message); }
+};
+$("#btnCreate").onclick = async () => {
+  readSettingsFields();
+  const c = cfg();
+  if (!c.token){ alert("Enter the access token first."); return; }
+  if (c.backend === "codeberg" && !c.target){ alert("First create an empty private repository on Codeberg, then enter it here as owner/name."); return; }
+  if (c.backend === "gist" && c.target && !confirm("A Gist ID is already set. Create a new, separate Gist anyway?")) return;
+  try{
+    const r = await backend().create(serialize(state.bookmarks));
+    if (r.target){ store.set(K.target, r.target); $("#sTarget").value = r.target; }
+    state.version = r.version; saveCache(); render();
+    alert(`Data file created with ${state.bookmarks.length} bookmarks.\n\nUse “Copy setup link” to configure your other devices.`);
+  }catch(err){
+    alert("Could not create the data file: " + err.message +
+      (err.status === 422 ? "\n(It probably exists already: just use “Save & load”.)" : ""));
+  }
+};
+$("#btnSetupLink").onclick = async () => {
+  readSettingsFields();
+  const c = cfg();
+  if (!connected()){ alert("Token and " + backend().targetLabel + " must both be set."); return; }
+  const link = location.origin + location.pathname + "#setup=" + btoa(JSON.stringify({ b:c.backend, t:c.token, g:c.target }));
+  try{ await navigator.clipboard.writeText(link); alert("Setup link copied.\nOpen it once on the other device and it will be configured.\nIt contains your token: send it only through a private channel and delete the message afterwards."); }
+  catch{ prompt("Copy this setup link (it contains your token – keep it private):", link); }
+};
+$("#sNewTab").onchange = e => { store.set(K.newtab, e.target.checked); render(); };
+$("#sIcons").onchange = e => { store.set(K.icons, e.target.checked); render(); };
+$("#btnCloseSettings").onclick = () => { readSettingsFields(); dlgSettings.close(); };
+
+/* ---------- import / export ---------- */
+$("#btnImport").onclick = () => $("#fileImport").click();
+$("#fileImport").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  let incoming;
+  try{
+    const text = await f.text();
+    if (/^\s*</.test(text)){             // old bookmarks.html with embedded JSON
+      const doc = new DOMParser().parseFromString(text, "text/html");
+      const s = doc.getElementById("bookmarks-data") || doc.querySelector('script[type="application/json"]');
+      if (!s) throw new Error("no embedded bookmarks JSON found in this HTML file");
+      incoming = normalize(JSON.parse(s.textContent));
+    } else incoming = normalize(JSON.parse(text));
+  }catch(err){ alert("Import failed: " + err.message); return; }
+  const merge = bms => {
+    const have = new Set(bms.map(b => normUrl(b.url)));
+    incoming.forEach(b => { if (!have.has(normUrl(b.url))){ have.add(normUrl(b.url)); bms.push({ ...b, id: uid() }); } });
+    return bms;
+  };
+  const before = state.bookmarks.length;
+  try{
+    let local = !connected();
+    if (!local){
+      try{ await mutate(merge, "Import done."); }
+      catch(err){ if (err.status === 404) local = true; else throw err; }   // data file not created yet
+    }
+    if (local){ state.bookmarks = merge(state.bookmarks.slice()); saveCache(); render(); }
+    const added = state.bookmarks.length - before;
+    renderTagTable();
+    alert(`Imported ${added} new bookmark(s), skipped ${incoming.length - added} already present.` +
+      (local ? "\n\nThey are only in this browser for now: click “Create data file” to store them." : ""));
+  }catch(err){ alert("Import failed: " + err.message); }
+};
+$("#btnExport").onclick = () => {
+  const a = el("a", { href: URL.createObjectURL(new Blob([serialize(state.bookmarks)], { type:"application/json" })), download:`bookmarks-${today()}.json` });
+  document.body.append(a); a.click(); a.remove();
+};
+
+/* ---------- toolbar & keyboard ---------- */
+$("#btnAdd").onclick = () => openEdit(null);
+$("#btnEdit").onclick = () => { editing = !editing; render(); };
+$("#btnView").onclick = () => { view = view === "list" ? "grouped" : "list"; store.set(K.view, view); render(); };
+$("#btnSync").onclick = () => load();
+$("#btnSettings").onclick = openSettings;
+$("#search").addEventListener("input", render);
+$("#search").addEventListener("keydown", e => { if (e.key === "Escape"){ e.target.value = ""; render(); } });
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && !document.querySelector("dialog[open]") && document.activeElement.tagName !== "INPUT"){ e.preventDefault(); $("#search").focus(); }
+});
+
+/* ---------- incoming links: setup, bookmarklet, Android share ---------- */
+function handleIncoming(){
+  if (location.hash.startsWith("#setup=")){
+    try{
+      const s = JSON.parse(atob(location.hash.slice(7)));
+      if (s.t && s.g){ store.set(K.backend, s.b || "gist"); store.set(K.token, s.t); store.set(K.target, s.g); }
+    }catch{}
+    history.replaceState(null, "", location.pathname);
+  }
+  const p = new URLSearchParams(location.search);
+  if (!p.has("add") && !p.has("url") && !p.has("text")) return null;
+  const text = p.get("text") || "";
+  let url = p.get("add") || p.get("url") || "";
+  if (!url){ const m = text.match(/https?:\/\/\S+/); if (m) url = m[0]; }
+  let title = p.get("title") || "";
+  if (!title && text) title = text.replace(url, "").trim();
+  history.replaceState(null, "", location.pathname);
+  return url ? { url, title } : null;
+}
+
+const incoming = handleIncoming();
+load().finally(() => { if (incoming) openEdit(null, incoming); });
+
+if ("serviceWorker" in navigator && location.protocol === "https:")
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
